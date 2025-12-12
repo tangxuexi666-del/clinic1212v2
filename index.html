@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>诊所专属福利-用药需求调研</title>
+    <!-- 优化：移除 Google Fonts，直接使用系统字体，大幅提升国内加载速度 -->
+    <!-- 优化：替换 Vue CDN 为国内 Staticfile 源 -->
+    <script src="https://cdn.staticfile.net/vue/3.3.4/vue.global.prod.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <style>
+        :root {
+            --primary: #0d9488;
+            --primary-light: #f0fdfa;
+            --primary-dark: #0f766e;
+            --accent: #06b6d4;
+            --slate-50: #f8fafc;
+            --slate-100: #f1f5f9;
+            --slate-200: #e2e8f0;
+            --slate-400: #94a3b8;
+            --slate-600: #475569;
+            --slate-800: #1e293b;
+            --white: #ffffff;
+            --shadow: 0 2px 4px -1px rgb(0 0 0 / 0.06);
+            --radius: 0.5rem;
+        }
+
+        body {
+            margin: 0;
+            /* 优化：使用系统默认字体栈，无需下载字体文件 */
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+            background-color: var(--slate-50);
+            color: var(--slate-600);
+            line-height: 1.5;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* --- 头部 --- */
+        .hero-header {
+            background: linear-gradient(135deg, var(--primary-dark), var(--primary), var(--accent));
+            color: var(--white);
+            padding: 2rem 1rem 4rem;
+            position: relative;
+        }
+
+        /* --- 布局容器 --- */
+        .main-container {
+            max-width: 64rem;
+            margin: -2.5rem auto 0;
+            padding: 0 0.75rem 6rem;
+            position: relative;
+            z-index: 10;
+        }
+
+        .card {
+            background: var(--white);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            margin-bottom: 1rem;
+            overflow: hidden;
+            border: 1px solid var(--slate-100);
+        }
+
+        .card-header {
+            padding: 1rem 1rem 0.5rem;
+            display: flex;
+            gap: 0.75rem;
+            align-items: flex-start;
+        }
+
+        .num-badge {
+            background: var(--primary-light);
+            color: var(--primary);
+            width: 1.75rem;
+            height: 1.75rem;
+            border-radius: 0.35rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 0.9rem;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .section-title {
+            font-weight: 700;
+            font-size: 1rem;
+            color: var(--slate-800);
+            line-height: 1.4;
+        }
+
+        .card-body { padding: 0.5rem 1rem 1.5rem; }
+
+        .intro-text {
+            font-size: 0.9rem; 
+            opacity: 0.95; 
+            margin-top: 0.75rem; 
+            line-height: 1.6;
+            background: rgba(255,255,255,0.1);
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+        }
+
+        /* --- 选项网格 --- */
+        .grid-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+
+        /* 多选紧凑网格 */
+        .grid-compact {
+            display: grid;
+            gap: 0.5rem;
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        @media(min-width: 640px) {
+            .hero-header { padding: 3rem 2rem 5rem; }
+            .main-container { padding: 0 2rem 5rem; margin-top: -3.5rem; }
+            .grid-list { display: grid; grid-template-columns: repeat(2, 1fr); }
+            .grid-compact { grid-template-columns: repeat(4, 1fr); gap: 0.75rem; }
+            .card { margin-bottom: 1.5rem; }
+        }
+
+        /* --- 按钮样式 --- */
+        .btn-opt {
+            position: relative;
+            width: 100%;
+            text-align: left;
+            padding: 0.75rem 0.75rem;
+            border: 1px solid var(--slate-200);
+            border-radius: 0.35rem;
+            background: var(--white);
+            cursor: pointer;
+            transition: all 0.15s;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            min-height: 2.75rem;
+            color: var(--slate-700);
+            box-sizing: border-box;
+        }
+        
+        .btn-opt:active { background: var(--slate-50); transform: translateY(1px); }
+
+        .btn-opt.active {
+            border-color: var(--primary);
+            background: var(--primary-light);
+            color: var(--primary-dark);
+            font-weight: 600;
+            box-shadow: inset 0 0 0 1px var(--primary);
+        }
+
+        /* 紧凑版按钮（用于多选） */
+        .btn-compact {
+            padding: 0.5rem 0.5rem;
+            justify-content: center;
+            text-align: center;
+            font-size: 0.85rem;
+            line-height: 1.3;
+            min-height: auto;
+            height: 100%;
+            flex-direction: column;
+        }
+        
+        .radio-icon {
+            width: 1rem;
+            height: 1rem;
+            border-radius: 50%;
+            border: 1.5px solid var(--slate-300);
+            margin-right: 0.75rem;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .btn-opt.active .radio-icon {
+            border-color: var(--primary);
+            background: var(--primary);
+        }
+        .btn-opt.active .radio-icon::after {
+            content: '';
+            width: 6px; height: 6px; background: white; border-radius: 50%;
+        }
+
+        /* --- 序号角标 --- */
+        .rank-badge {
+            position: absolute;
+            top: 0;
+            right: 0;
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: white;
+            min-width: 1.2rem;
+            height: 1.2rem;
+            padding: 0 0.2rem;
+            border-bottom-left-radius: 0.35rem;
+            border-top-right-radius: 0.25rem;
+            font-size: 0.7rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 5;
+            box-shadow: -1px 1px 2px rgba(0,0,0,0.1);
+        }
+
+        /* --- 输入框样式 --- */
+        .phone-input {
+            width: 100%;
+            padding: 0.8rem 1rem;
+            font-size: 1.1rem;
+            border: 1px solid var(--slate-300);
+            border-radius: var(--radius);
+            outline: none;
+            box-sizing: border-box;
+            transition: all 0.2s;
+            color: var(--slate-800);
+            background: var(--slate-50);
+        }
+        .phone-input:focus {
+            border-color: var(--primary);
+            background: var(--white);
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+
+        /* --- 底部悬浮条 --- */
+        .sticky-bar {
+            position: fixed;
+            bottom: 1rem;
+            left: 1rem;
+            right: 1rem;
+            margin: 0 auto;
+            max-width: 600px;
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(12px);
+            color: white;
+            padding: 0.75rem 1.25rem;
+            border-radius: 99px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            z-index: 100;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .submit-btn {
+            width: 100%;
+            padding: 1rem;
+            background: linear-gradient(to right, var(--primary), #059669);
+            color: white;
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 1.1rem;
+            font-weight: 700;
+            box-shadow: 0 4px 12px rgba(13, 148, 136, 0.3);
+            cursor: pointer;
+            margin-top: 1rem;
+        }
+        .submit-btn:disabled { opacity: 0.7; filter: grayscale(1); cursor: not-allowed; }
+
+        .other-input {
+            width: 100%; margin-top: 0.5rem; padding: 0.75rem;
+            border: 1px solid var(--primary); border-radius: 0.35rem;
+            outline: none; font-size: 0.9rem;
+            background: var(--primary-light);
+            color: var(--slate-800);
+        }
+
+        .category-header {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--slate-700);
+            background: var(--slate-100);
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.35rem;
+            margin: 1.5rem 0 0.75rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .category-header:first-child { margin-top: 0; }
+        
+        .req-star { color: #ef4444; margin-left: 0.2rem; }
+    </style>
+<link rel="stylesheet" href="/index.css">
+</head>
+<body>
+
+<div id="app">
+    <!-- 成功提示 -->
+    <div v-if="submitted" style="position:fixed; inset:0; background:#f8fafc; z-index:999; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2rem; text-align:center;">
+        <div style="width:4rem; height:4rem; background:#dcfce7; color:#16a34a; border-radius:50%; display:flex; align-items:center; justify-content:center; margin-bottom:1.5rem; font-size:2rem;">✓</div>
+        <h2 style="font-size:1.5rem; font-weight:800; color:#1e293b; margin:0 0 0.5rem;">提交成功!</h2>
+        <p style="color:#64748b; font-size:1rem; margin-bottom:2rem; max-width: 300px;">您的选择已记录，积分后续统一发放。<br>新品上市后我们将第一时间通知您。</p>
+        <button @click="reset" class="submit-btn" style="max-width:200px; padding:0.75rem;">返回问卷</button>
+    </div>
+
+    <header class="hero-header">
+        <div style="max-width:64rem; margin:0 auto;">
+            <div style="background:rgba(255,255,255,0.25); width:fit-content; padding:0.25rem 0.75rem; border-radius:99px; font-size:0.75rem; font-weight:700; margin-bottom:0.75rem;">诊所专属福利</div>
+            <h1 style="font-size:1.6rem; font-weight:800; margin:0 0 0.5rem; line-height:1.2;">用药需求调研<br><span style="font-size:1.1rem; font-weight:500; opacity:0.9;">——要什么品由您来定</span></h1>
+            
+            <div class="intro-text">
+                <b>【诊所福利速领】</b>为解决基层诊所“采购贵、缺独家、供货乱”等痛点，我们计划推出诊所专供新药品品牌！您的选择直接决定首批20种核心品类。<b>5分钟填完，即刻可领取500积分福利！</b>
+            </div>
+        </div>
+    </header>
+
+    <main class="main-container">
+        
+        <!-- Q1 -->
+        <div class="card">
+            <div class="card-header">
+                <div class="num-badge">01</div>
+                <div><div class="section-title">您的诊所重点服务领域为？<span class="req-star">*</span></div></div>
+            </div>
+            <div class="card-body">
+                <div class="grid-list" style="flex-direction: row; flex-wrap: wrap;">
+                    <div v-for="opt in q1Options" :key="opt" 
+                         @click="form.focusArea = opt"
+                         :class="['btn-opt', form.focusArea === opt ? 'active' : '']"
+                         style="width:auto; min-width: 45%; flex:1;">
+                        <div class="radio-icon"></div>
+                        {{ opt }}
+                    </div>
+                </div>
+                <input v-if="form.focusArea === '其他'" v-model="form.focusAreaOther" class="other-input" placeholder="请输入具体领域...">
+            </div>
+        </div>
+
+        <!-- Q2 -->
+        <div class="card">
+            <div class="card-header">
+                <div class="num-badge">02</div>
+                <div><div class="section-title">您的诊所日均接诊量约？<span class="req-star">*</span></div></div>
+            </div>
+            <div class="card-body grid-list">
+                <div v-for="opt in q2Options" :key="opt" 
+                     @click="form.dailyPatients = opt"
+                     :class="['btn-opt', form.dailyPatients === opt ? 'active' : '']">
+                    <div class="radio-icon"></div>
+                    {{ opt }}
+                </div>
+            </div>
+        </div>
+
+        <!-- Q3 多选 (合并优化版) -->
+        <div class="card">
+            <div class="card-header">
+                <div class="num-badge">03</div>
+                <div>
+                    <div class="section-title">您需要我们为您提供的药品品类？<span class="req-star">*</span></div>
+                    <div style="font-size:0.8rem; color:#64748b; margin-top:4px;">多选 · 请按优先程度选 <b style="color:#0f766e">5种以上</b></div>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="grid-compact">
+                    <div v-for="item in q3Options" :key="item" 
+                            @click="toggle(form.drugCategories, item)"
+                            :class="['btn-opt', 'btn-compact', form.drugCategories.includes(item) ? 'active' : '']">
+                        <span>{{ item }}</span>
+                        <div v-if="form.drugCategories.includes(item)" class="rank-badge">
+                            {{ form.drugCategories.indexOf(item) + 1 }}
+                        </div>
+                    </div>
+                </div>
+                <div v-if="form.drugCategories.length > 0 && form.drugCategories.length < 5" style="margin-top:1rem; font-size:0.8rem; color:#ef4444; text-align:center;">
+                    还需要选择 {{ 5 - form.drugCategories.length }} 种品类
+                </div>
+            </div>
+        </div>
+
+        <!-- Q4 -->
+        <div class="card">
+            <div class="card-header">
+                <div class="num-badge">04</div>
+                <div><div class="section-title">您需要我们为您提供的药品规格为？<span class="req-star">*</span></div></div>
+            </div>
+            <div class="card-body grid-list">
+                <div v-for="opt in q4Options" :key="opt.v" 
+                     @click="form.drugSpecs = opt.v"
+                     :class="['btn-opt', form.drugSpecs === opt.v ? 'active' : '']"
+                     style="height: auto; align-items:flex-start;">
+                    <div class="radio-icon" style="margin-top:0.2rem;"></div>
+                    <div style="font-size:0.9rem; line-height:1.4;">{{ opt.l }}</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Q5 -->
+        <div class="card">
+            <div class="card-header">
+                <div class="num-badge">05</div>
+                <div>
+                    <div class="section-title">以下100种常用药品中，您需要优先提供哪些？<span class="req-star">*</span></div>
+                    <div style="font-size:0.8rem; color:#64748b; margin-top:4px;">多选 · 请按优先程度选 <b style="color:#0f766e">30种以上</b></div>
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- 循环渲染分类 -->
+                <div v-for="(items, category) in drugListByCategory" :key="category">
+                    <div class="category-header">
+                        <span>{{ category }}</span>
+                        <span v-if="getCategoryCount(category) > 0" style="background:var(--primary); color:white; font-size:0.7rem; padding:0 0.5rem; border-radius:99px;">
+                            已选 {{ getCategoryCount(category) }}
+                        </span>
+                    </div>
+                    <div class="grid-compact">
+                        <div v-for="drug in items" :key="drug.name"
+                             @click="toggle(form.priorityDrugs, drug.name)"
+                             :class="['btn-opt', 'btn-compact', form.priorityDrugs.includes(drug.name) ? 'active' : '']">
+                            <span style="font-size:0.8rem;">{{ drug.name }}</span>
+                            <div v-if="form.priorityDrugs.includes(drug.name)" class="rank-badge">
+                                {{ form.priorityDrugs.indexOf(drug.name) + 1 }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Q6 手机号 (新增) -->
+        <div class="card" style="margin-bottom: 3rem;">
+            <div class="card-header">
+                <div class="num-badge">06</div>
+                <div>
+                    <div class="section-title">用于领取积分的药店的手机号<span class="req-star">*</span></div>
+                    <div style="font-size:0.8rem; color:#f59e0b; margin-top:4px;">仅用于药店积分发放，我们严格保密</div>
+                </div>
+            </div>
+            <div class="card-body">
+                <input type="tel" v-model="form.phone" class="phone-input" placeholder="请输入11位手机号码" maxlength="11">
+            </div>
+        </div>
+
+        <div style="padding-bottom:1rem; text-align:center;">
+            <div v-if="validationMsg" style="color:#ef4444; font-weight:600; margin-bottom:0.5rem;">{{ validationMsg }}</div>
+            <button @click="submit" :disabled="loading" class="submit-btn">
+                {{ loading ? '提交中...' : '提交问卷领取福利' }}
+            </button>
+        </div>
+
+    </main>
+
+    <!-- 底部悬浮统计 -->
+    <div class="sticky-bar">
+        <div style="display:flex; align-items:center; gap:0.75rem;">
+            <div style="background:rgba(255,255,255,0.2); border-radius:50%; width:2rem; height:2rem; display:flex; align-items:center; justify-content:center;">
+                <span style="font-size:1.2rem;">💊</span>
+            </div>
+            <div>
+                <div style="font-size:0.7rem; opacity:0.8; letter-spacing:1px;">Q5 常用药</div>
+                <div style="font-weight:700; font-size:1.1rem; line-height:1;">
+                    <span :style="{color: q5Count >= 30 ? '#5eead4' : 'white'}">{{ q5Count }}</span>
+                    <span style="font-size:0.75rem; opacity:0.6;"> / 100</span>
+                </div>
+            </div>
+        </div>
+        <div style="text-align:right;">
+            <div style="font-size:0.85rem; font-weight:600;" :style="{color: q5Count >= 30 ? '#5eead4' : '#fbbf24'}">
+                {{ q5Count >= 30 ? '已达标' : `还需选 ${30 - q5Count} 种` }}
+            </div>
+            <div v-if="q5Count < 30" style="font-size:0.65rem; opacity:0.7;">满30种可提交</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const { createApp, reactive, computed, ref } = Vue;
+
+    createApp({
+        setup() {
+            // Q1 Options
+            const q1Options = ['儿科', '内科', '妇科', '中医科', '其他'];
+            // Q2 Options
+            const q2Options = ['10人以下', '10-30人', '31-50人', '50-100人', '100人以上'];
+            // Q3 Options (合并去重)
+            const q3Options = [
+                "感冒用药", "消化系统肠胃药", "呼吸系统", "抗感染抗生素药", 
+                "骨科用药", "皮肤用药", "心血管药三高类", "妇科用药", 
+                "儿科用药", "维生素矿物质类", "泌尿系统", "神经系统", 
+                "五官用药", "血液系统", "内分泌药", "止咳平喘药", 
+                "清热解毒", "祛风祛暑", "补益用药"
+            ];
+            
+            // Q4 Options
+            const q4Options = [
+                {v: 'mainstream', l: '主流规格范围（如布洛芬缓释胶囊20粒左右）'},
+                {v: 'small', l: '偏小规格，单盒价低灵活选购做搭售（如布洛芬缓释胶囊10粒以内）'},
+                {v: 'large', l: '偏大规格，大包装单粒价低毛利额高（如布洛芬缓释胶囊35粒以上）'},
+                {v: 'mixed', l: '各规格带兼备，差异化商品组合'}
+            ];
+
+            // Q5 Raw Data (parsed from user prompt)
+            const rawDrugList = [
+                {n:"磷酸奥司他韦胶囊", c:"感冒用药"}, {n:"阿莫西林胶囊", c:"抗感染药"}, {n:"感冒灵颗粒", c:"感冒用药"}, {n:"奥美拉唑肠溶胶囊", c:"消化系统"},
+                {n:"苯磺酸氨氯地平片", c:"心血管药"}, {n:"布洛芬缓释胶囊", c:"骨科用药"}, {n:"吸入用布地奈德混悬液", c:"呼吸系统"}, {n:"双氯芬酸钠缓释片", c:"骨科用药"},
+                {n:"小儿氨酚黄那敏颗粒", c:"儿科用药"}, {n:"小柴胡颗粒", c:"感冒用药"}, {n:"氯雷他定片", c:"五官用药"}, {n:"甲钴胺片", c:"神经系统"},
+                {n:"头孢克肟颗粒", c:"抗感染药"}, {n:"头孢克肟分散片", c:"抗感染药"}, {n:"复方氨酚烷胺胶囊", c:"感冒用药"}, {n:"阿托伐他汀钙片", c:"心血管药"},
+                {n:"强力枇杷露", c:"止咳平喘"}, {n:"复方氨酚烷胺片", c:"感冒用药"}, {n:"人工牛黄甲硝唑胶囊", c:"五官用药"}, {n:"罗红霉素胶囊", c:"抗感染药"},
+                {n:"阿司匹林肠溶片", c:"心血管药"}, {n:"抗病毒口服液", c:"感冒用药"}, {n:"复方醋酸地塞米松乳膏", c:"皮肤用药"}, {n:"蒙脱石散", c:"消化系统"},
+                {n:"莫匹罗星软膏", c:"皮肤用药"}, {n:"诺氟沙星胶囊", c:"抗感染药"}, {n:"阿奇霉素干混悬剂", c:"抗感染药"}, {n:"藿香正气口服液", c:"感冒用药"},
+                {n:"塞来昔布胶囊", c:"骨科用药"}, {n:"健胃消食片", c:"消化系统"}, {n:"替米沙坦片", c:"心血管药"}, {n:"多潘立酮片", c:"消化系统"},
+                {n:"氨溴特罗口服溶液", c:"呼吸系统"}, {n:"布洛芬混悬液", c:"儿科用药"}, {n:"盐酸二甲双胍缓释片", c:"糖尿病药"}, {n:"厄贝沙坦氢氯噻嗪片", c:"心血管药"},
+                {n:"咳特灵胶囊", c:"止咳平喘"}, {n:"阿奇霉素分散片", c:"抗感染药"}, {n:"复方金银花颗粒", c:"感冒用药"}, {n:"盐酸氟桂利嗪胶囊", c:"神经系统"},
+                {n:"蒲地蓝消炎片", c:"清热解毒"}, {n:"盐酸左氧氟沙星片", c:"抗感染药"}, {n:"藿香正气水", c:"感冒用药"}, {n:"布洛芬颗粒", c:"骨科用药"},
+                {n:"硝苯地平控释片", c:"心血管药"}, {n:"苯磺酸左氨氯地平片", c:"心血管药"}, {n:"氨咖黄敏胶囊", c:"感冒用药"}, {n:"头孢克肟胶囊", c:"抗感染药"},
+                {n:"盐酸左氧氟沙星胶囊", c:"抗感染药"}, {n:"厄贝沙坦片", c:"心血管药"}, {n:"妥布霉素地塞米松滴眼液", c:"五官用药"}, {n:"肤痒颗粒", c:"皮肤用药"},
+                {n:"瑞舒伐他汀钙片", c:"心血管药"}, {n:"感冒清热颗粒", c:"感冒用药"}, {n:"咽炎片", c:"五官用药"}, {n:"复方丹参片", c:"心血管药"},
+                {n:"维C银翘片", c:"感冒用药"}, {n:"牛黄解毒片", c:"清热解毒"}, {n:"枫蓼肠胃康片", c:"消化系统"}, {n:"酒石酸美托洛尔片", c:"心血管药"},
+                {n:"盐酸氨基葡萄糖胶囊", c:"骨科用药"}, {n:"糠酸莫米松乳膏", c:"皮肤用药"}, {n:"雷贝拉唑钠肠溶片", c:"消化系统"}, {n:"盐酸西替利嗪片", c:"药品其它"},
+                {n:"枸橼酸西地那非片", c:"泌尿系统"}, {n:"铝碳酸镁咀嚼片", c:"消化系统"}, {n:"盐酸氨溴索口服溶液", c:"呼吸系统"}, {n:"醋酸泼尼松片", c:"内分泌药"},
+                {n:"红霉素软膏", c:"皮肤用药"}, {n:"头孢拉定胶囊", c:"抗感染药"}, {n:"硝苯地平缓释片(Ⅱ)", c:"心血管药"}, {n:"盐酸莫西沙星片", c:"抗感染药"},
+                {n:"非布司他片", c:"骨科用药"}, {n:"午时茶颗粒", c:"感冒用药"}, {n:"复方甲氧那明胶囊", c:"呼吸系统"}, {n:"复方黄连素片", c:"消化系统"},
+                {n:"缬沙坦氨氯地平片(Ⅰ)", c:"心血管药"}, {n:"头孢克肟片", c:"抗感染药"}, {n:"罗红霉素分散片", c:"抗感染药"}, {n:"硫酸氢氯吡格雷片", c:"心血管药"},
+                {n:"缬沙坦胶囊", c:"心血管药"}, {n:"孟鲁司特钠咀嚼片", c:"呼吸系统"}, {n:"阿卡波糖片", c:"糖尿病药"}, {n:"二丁颗粒", c:"清热解毒"},
+                {n:"阿莫西林克拉维酸钾片", c:"抗感染药"}, {n:"盐酸左氧氟沙星滴眼液", c:"五官用药"}, {n:"银翘解毒颗粒", c:"感冒用药"}, {n:"红霉素眼膏", c:"五官用药"},
+                {n:"头孢呋辛酯片", c:"抗感染药"}, {n:"曲安奈德益康唑乳膏", c:"皮肤用药"}, {n:"对乙酰氨基酚片", c:"感冒用药"}, {n:"复方酮康唑软膏", c:"皮肤用药"},
+                {n:"硫酸特布他林雾化吸入用溶液", c:"呼吸系统"}, {n:"黄连上清片", c:"清热解毒"}, {n:"盐酸左西替利嗪片", c:"药品其它"}, {n:"维生素C片", c:"维生素与矿物质"},
+                {n:"甲磺酸倍他司汀片", c:"神经系统"}, {n:"达格列净片", c:"糖尿病药"}, {n:"小儿咳喘灵颗粒", c:"儿科用药"}, {n:"头孢克洛干混悬剂", c:"抗感染药"}
+            ];
+
+            // Organize Q5 drugs by category
+            const drugListByCategory = computed(() => {
+                const grouped = {};
+                // Define preferred order of categories
+                const order = ["感冒用药", "消化系统", "呼吸系统", "抗感染药", "骨科用药", "心血管药", "儿科用药", "皮肤用药", "五官用药", "神经系统", "止咳平喘", "清热解毒", "糖尿病药", "内分泌药", "泌尿系统", "维生素与矿物质", "药品其它"];
+                
+                // Initialize in order
+                order.forEach(c => grouped[c] = []);
+                
+                rawDrugList.forEach(item => {
+                    if (!grouped[item.c]) grouped[item.c] = [];
+                    grouped[item.c].push({ name: item.n });
+                });
+                return grouped;
+            });
+
+            const form = reactive({
+                focusArea: '', focusAreaOther: '', dailyPatients: '',
+                drugCategories: [], drugSpecs: '', priorityDrugs: [], phone: ''
+            });
+
+            const loading = ref(false);
+            const submitted = ref(false);
+            const validationMsg = ref('');
+
+            // Toggle function for ordered multi-select
+            const toggle = (list, item) => {
+                const idx = list.indexOf(item);
+                if (idx > -1) {
+                    list.splice(idx, 1); // remove
+                } else {
+                    list.push(item); // append to end
+                }
+                validationMsg.value = ''; // clear error on interact
+            };
+
+            const q5Count = computed(() => form.priorityDrugs.length);
+
+            const getCategoryCount = (catName) => {
+                if (!drugListByCategory.value[catName]) return 0;
+                return drugListByCategory.value[catName].filter(d => form.priorityDrugs.includes(d.name)).length;
+            };
+
+            // Supabase init
+            let supabase = null;
+            if (typeof window.supabase !== 'undefined') {
+                supabase = window.supabase.createClient(
+                    'https://siwlcfznwvpzatyfnulb.supabase.co', 
+                    'sb_publishable_AY9BTP0Skz2cFe9ukfxGfQ_NYWkIA2J'
+                );
+            }
+
+            const submit = async () => {
+                validationMsg.value = '';
+                
+                if (!form.focusArea) { validationMsg.value = 'Q1 请选择重点服务领域'; return; }
+                if (!form.dailyPatients) { validationMsg.value = 'Q2 请选择日均接诊量'; return; }
+                if (form.drugCategories.length < 5) { validationMsg.value = `Q3 至少选择 5 种品类 (当前 ${form.drugCategories.length})`; return; }
+                if (!form.drugSpecs) { validationMsg.value = 'Q4 请选择药品规格'; return; }
+                if (q5Count.value < 30) { validationMsg.value = `Q5 至少选择 30 种常用药 (当前 ${q5Count.value})`; return; }
+                if (!form.phone) { validationMsg.value = '请填写手机号码以便积分发放'; return; }
+                if (!/^1[3-9]\d{9}$/.test(form.phone)) { validationMsg.value = '手机号码格式不正确'; return; }
+
+                loading.value = true;
+                
+                if (supabase) {
+                    try {
+                        // Prepare data for submission
+                        await supabase.from('surveys').insert([{
+                            focus_area: form.focusArea,
+                            focus_area_other: form.focusAreaOther,
+                            daily_patients: form.dailyPatients,
+                            // Store category selection with rank
+                            drug_categories: form.drugCategories.map((v,i) => ({rank:i+1, value:v})),
+                            drug_specs: form.drugSpecs,
+                            // Store drug selection with rank
+                            priority_drugs: form.priorityDrugs.map((v,i) => ({rank:i+1, value:v})),
+                            phone: form.phone
+                        }]);
+                        submitted.value = true;
+                        window.scrollTo(0,0);
+                    } catch (e) {
+                        console.error(e);
+                        alert('提交出错，请稍后重试');
+                    }
+                } else {
+                    alert('网络连接异常，无法提交');
+                }
+                loading.value = false;
+            };
+
+            const reset = () => window.location.reload();
+
+            return {
+                q1Options, q2Options, q3Options, q4Options, drugListByCategory,
+                form, toggle, q5Count, getCategoryCount, submit, loading, submitted, reset, validationMsg
+            };
+        }
+    }).mount('#app');
+</script>
+<script type="module" src="/index.tsx"></script>
+</body>
+</html>
